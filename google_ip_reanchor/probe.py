@@ -11,7 +11,9 @@ Probes:
 from __future__ import annotations
 
 import json
+import random
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -251,9 +253,18 @@ def run_probe(
     ip_version: str | None = None,
     egress_ip: str = "",
     state_dir: Path | None = None,
+    delay_range: tuple[float, float] = (2.0, 5.0),
 ) -> dict:
-    """Run all 5 clean (cookie-free) Google geolocation probes and log JSONL record."""
+    """Run all 5 clean (cookie-free) Google geolocation probes with polite pacing.
+
+    Stops early if any probe triggers CAPTCHA/429 to avoid hammering Google.
+    """
     headers_en = PROBE_PERSONA.base_headers("en-US,en;q=0.9")
+
+    def _pause() -> None:
+        lo, hi = delay_range
+        if hi > 0:
+            time.sleep(random.uniform(max(0.0, lo), hi))
 
     def _safe_get(url: str, allow_redirects: bool = True) -> Response | None:
         try:
@@ -262,23 +273,36 @@ def run_probe(
             log("WARN", f"探针请求失败 {url}: {type(exc).__name__}: {exc}")
             return None
 
+    jump = terms = yt_prem = yt_music = notebooklm = ""
+    gemini: dict[str, object] = {"country": "", "tz_offset": None, "eligible": None}
+
     r_jump = _safe_get("https://www.google.com/", allow_redirects=False)
     jump = parse_google_jump(r_jump) if r_jump else ""
 
-    r_terms = _safe_get("https://policies.google.com/terms", allow_redirects=True)
-    terms = parse_google_terms(r_terms) if r_terms else ""
+    if jump != "CAPTCHA":
+        _pause()
+        r_terms = _safe_get("https://policies.google.com/terms", allow_redirects=True)
+        terms = parse_google_terms(r_terms) if r_terms else ""
 
-    r_prem = _safe_get("https://www.youtube.com/premium", allow_redirects=True)
-    yt_prem = parse_youtube_page(r_prem) if r_prem else ""
+    if "CAPTCHA" not in (jump, terms):
+        _pause()
+        r_prem = _safe_get("https://www.youtube.com/premium", allow_redirects=True)
+        yt_prem = parse_youtube_page(r_prem) if r_prem else ""
 
-    r_music = _safe_get("https://music.youtube.com/", allow_redirects=True)
-    yt_music = parse_youtube_page(r_music) if r_music else ""
+    if "CAPTCHA" not in (jump, terms, yt_prem):
+        _pause()
+        r_music = _safe_get("https://music.youtube.com/", allow_redirects=True)
+        yt_music = parse_youtube_page(r_music) if r_music else ""
 
-    r_nlm = _safe_get("https://notebooklm.google.com/", allow_redirects=True)
-    notebooklm = parse_notebooklm(r_nlm) if r_nlm else ""
+    if "CAPTCHA" not in (jump, terms, yt_prem, yt_music):
+        _pause()
+        r_nlm = _safe_get("https://notebooklm.google.com/", allow_redirects=True)
+        notebooklm = parse_notebooklm(r_nlm) if r_nlm else ""
 
-    r_gem = _safe_get("https://gemini.google.com/app", allow_redirects=True)
-    gemini = parse_gemini(r_gem) if r_gem else {"country": "", "tz_offset": None, "eligible": None}
+    if "CAPTCHA" not in (jump, terms, yt_prem, yt_music, notebooklm):
+        _pause()
+        r_gem = _safe_get("https://gemini.google.com/app", allow_redirects=True)
+        gemini = parse_gemini(r_gem) if r_gem else gemini
 
     target = geo_code(region)
     verdict_code, verdict_msg = evaluate_verdict(

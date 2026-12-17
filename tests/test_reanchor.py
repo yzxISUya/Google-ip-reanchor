@@ -22,11 +22,13 @@ from google_ip_reanchor.probe import (
     parse_google_terms,
     parse_notebooklm,
     parse_youtube_page,
+    run_probe,
 )
 from google_ip_reanchor.scheduler import (
     CaptchaCircuitBreaker,
     decide_maintain,
     process_lock,
+    should_run_probe,
     should_skip_quiet_hours,
 )
 from google_ip_reanchor.session import run_session
@@ -209,7 +211,7 @@ class TestProbeParsers(unittest.TestCase):
 class TestCookieIsolation(unittest.TestCase):
     def test_domain_scoping_prevents_cross_site_leak(self):
         with tempfile.TemporaryDirectory() as tmp:
-            jar = DomainCookieJar.for_persona(Path(tmp), "2001:db8::1", "win-chrome")
+            jar = DomainCookieJar.for_persona(Path(tmp), "2607:9d00::1", "win-chrome")
             jar.update_from_response(
                 "https://www.google.com/",
                 set_cookie_headers=[
@@ -230,8 +232,8 @@ class TestCookieIsolation(unittest.TestCase):
 
             # Persistence + separate file per persona
             jar.save()
-            jar_reload = DomainCookieJar.for_persona(Path(tmp), "2001:db8::1", "win-chrome")
-            jar_other = DomainCookieJar.for_persona(Path(tmp), "2001:db8::1", "iphone-safari")
+            jar_reload = DomainCookieJar.for_persona(Path(tmp), "2607:9d00::1", "win-chrome")
+            jar_other = DomainCookieJar.for_persona(Path(tmp), "2607:9d00::1", "iphone-safari")
             self.assertEqual(jar_reload.for_url("https://www.google.com/"), {"NID": "secret_nid"})
             self.assertEqual(jar_other.for_url("https://www.google.com/"), {})
 
@@ -240,11 +242,11 @@ class TestSafetyAndScheduling(unittest.TestCase):
     def test_bind_vs_ip_version_mismatch_fails_fast(self):
         with mock.patch("google_ip_reanchor.transport.HAVE_CFFI", True):
             with self.assertRaises(ConfigError):
-                validate_network_binding("203.0.113.10", "6")
+                validate_network_binding("104.223.127.114", "6")
             with self.assertRaises(ConfigError):
-                validate_network_binding("2001:db8:2000:291::1234:5678", "4")
+                validate_network_binding("2607:9d00:2000:291::5556:5c6d", "4")
             # Matching IPv6 should pass
-            validate_network_binding("2001:db8:2000:291::1234:5678", "6")
+            validate_network_binding("2607:9d00:2000:291::5556:5c6d", "6")
 
     def test_missing_cffi_with_ip_version_refuses_to_run(self):
         with mock.patch("google_ip_reanchor.transport.HAVE_CFFI", False):
@@ -339,12 +341,46 @@ class TestSafetyAndScheduling(unittest.TestCase):
         regions = load_regions()
         self.assertIn("US-LosAngeles", regions)
         la = regions["US-LosAngeles"]
-        self.assertEqual(persona_pool_for_ip("2001:db8::1"), persona_pool_for_ip("2001:db8::1"))
-        self.assertEqual(home_for_ip("2001:db8::1", la), home_for_ip("2001:db8::1", la))
+        self.assertEqual(persona_pool_for_ip("2607:9d00::1"), persona_pool_for_ip("2607:9d00::1"))
+        self.assertEqual(home_for_ip("2607:9d00::1", la), home_for_ip("2607:9d00::1", la))
 
         custom = build_custom_region(34.05, -118.24, None, None, None, regions)
         self.assertEqual(custom["gl"], "US")
         self.assertEqual(custom["hl"], "en-US")
+
+    def test_should_run_probe_decoupled_interval(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp)
+            now = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
+            # No history -> always due
+            due, _ = should_run_probe("US-LosAngeles", "6", 4.0, state_dir=sdir, now=now)
+            self.assertTrue(due)
+
+            # Last probe 1.5h ago -> not due, ~2.5h remaining
+            (sdir / "probe_history.jsonl").write_text(
+                json.dumps(
+                    {
+                        "ts": (now - timedelta(hours=1.5)).isoformat(),
+                        "region": "US-LosAngeles",
+                        "ip_version": "6",
+                        "verdict_code": "CN_LOCKED",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            due, rem = should_run_probe("US-LosAngeles", "6", 4.0, state_dir=sdir, now=now)
+            self.assertFalse(due)
+            self.assertAlmostEqual(rem, 2.5, delta=0.05)
+
+            # Interval 0 -> always due
+            due0, _ = should_run_probe("US-LosAngeles", "6", 0.0, state_dir=sdir, now=now)
+            self.assertTrue(due0)
+
+            # 4.2h later -> due again
+            due2, elapsed = should_run_probe("US-LosAngeles", "6", 4.0, state_dir=sdir, now=now + timedelta(hours=2.7))
+            self.assertTrue(due2)
+            self.assertGreaterEqual(elapsed, 4.0)
 
 
 class _FakeTransport:
@@ -364,12 +400,12 @@ class TestSessionFlow(unittest.TestCase):
     def test_detect_public_ip_enforces_ip_version(self):
         fake = _FakeTransport(
             [
-                ("https://www.cloudflare.com/cdn-cgi/trace", Response(200, "", {}, "ip=203.0.113.10\n")),
-                ("https://api64.ipify.org", Response(200, "", {}, "2001:db8:2000:291::1234:5678")),
+                ("https://www.cloudflare.com/cdn-cgi/trace", Response(200, "", {}, "ip=104.223.127.114\n")),
+                ("https://api64.ipify.org", Response(200, "", {}, "2607:9d00:2000:291::5556:5c6d")),
             ]
         )
         # Asking for IPv6 skips IPv4 from CF trace and validates IPv6 from ipify
-        self.assertEqual(detect_public_ip(ip_version="6", transport=fake), "2001:db8:2000:291::1234:5678")
+        self.assertEqual(detect_public_ip(ip_version="6", transport=fake), "2607:9d00:2000:291::5556:5c6d")
 
     def test_session_aborts_immediately_on_captcha(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -380,7 +416,7 @@ class TestSessionFlow(unittest.TestCase):
                 [
                     (
                         "https://www.cloudflare.com/cdn-cgi/trace",
-                        Response(200, "", {}, "ip=2001:db8:2000:291::1234:5678\n"),
+                        Response(200, "", {}, "ip=2607:9d00:2000:291::5556:5c6d\n"),
                     ),
                     ("https://trends.google.com/", Response(200, "", {}, "<rss><channel></channel></rss>")),
                     ("https://", Response(429, "https://www.google.com/sorry/index", {}, "unusual traffic")),
@@ -401,11 +437,37 @@ class TestSessionFlow(unittest.TestCase):
             self.assertTrue(res.captcha_hit)
             self.assertEqual(res.actions_executed, 1)
 
+    def test_run_probe_aborts_immediately_on_first_captcha(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp)
+            region = load_regions()["US-LosAngeles"]
+            log = Logger("US-LosAngeles", state_dir=sdir)
+            fake = _FakeTransport(
+                [
+                    (
+                        "https://www.google.com/",
+                        Response(429, "https://www.google.com/sorry/index", {}, "unusual traffic"),
+                    ),
+                ]
+            )
+            rec = run_probe(
+                region,
+                fake,
+                log,
+                ip_version="6",
+                egress_ip="2607:9d00::1",
+                state_dir=sdir,
+                delay_range=(0.0, 0.0),
+            )
+            self.assertEqual(rec["verdict_code"], "CAPTCHA_BACKOFF")
+            # Stopped right after the 1st probe URL instead of sending all 6
+            self.assertEqual(len(fake.calls), 1)
+
 
 class TestReadOnlyDashboard(unittest.TestCase):
     def test_mask_ip_v4_and_v6(self):
-        self.assertEqual(mask_ip("203.0.113.10"), "203.0.*.10")
-        self.assertEqual(mask_ip("2001:db8:2000:0291::1234:5678"), "2001:db8:…:5678")
+        self.assertEqual(mask_ip("104.223.127.114"), "104.223.*.114")
+        self.assertEqual(mask_ip("2607:9d00:2000:0291::5556:5c6d"), "2607:9d00:…:5c6d")
         self.assertEqual(mask_ip("unknown"), "-")
 
     def test_non_loopback_host_rejected_by_default(self):
@@ -432,7 +494,7 @@ class TestReadOnlyDashboard(unittest.TestCase):
                     "region": "US-LosAngeles",
                     "target": "US",
                     "ip_version": "6",
-                    "egress_ip": "2001:db8:2000:291::1234:5678",
+                    "egress_ip": "2607:9d00:2000:291::5556:5c6d",
                     "jump": "CN",
                     "terms": "CN",
                     "yt_premium": "CN",
@@ -448,7 +510,7 @@ class TestReadOnlyDashboard(unittest.TestCase):
                     "region": "US-LosAngeles",
                     "target": "US",
                     "ip_version": "6",
-                    "egress_ip": "2001:db8:2000:291::1234:5678",
+                    "egress_ip": "2607:9d00:2000:291::5556:5c6d",
                     "jump": "US",
                     "terms": "US",
                     "yt_premium": "US",
@@ -465,7 +527,7 @@ class TestReadOnlyDashboard(unittest.TestCase):
             )
 
             payload = build_dashboard_payload(state_dir=sdir, now=now)
-            self.assertEqual(payload["summary"]["latest"]["ip"], "2001:db8:…:5678")
+            self.assertEqual(payload["summary"]["latest"]["ip"], "2607:9d00:…:5c6d")
             self.assertEqual(payload["summary"]["latest"]["verdict_code"], "OK")
             self.assertEqual(len(payload["daily_series"]), 2)
             self.assertNotIn("SUPER_SECRET_NID", json.dumps(payload))
@@ -485,7 +547,7 @@ class TestReadOnlyDashboard(unittest.TestCase):
                     self.assertEqual(r.status, 200)
                     raw = r.read().decode("utf-8")
                     self.assertNotIn("SUPER_SECRET_NID", raw)
-                    self.assertNotIn("1234:5678", raw)
+                    self.assertNotIn("5556:5c6d", raw)
                     data = json.loads(raw)
                     self.assertEqual(data["summary"]["stats"]["total"], 2)
 

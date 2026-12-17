@@ -18,6 +18,9 @@ MAINTAIN_LIGHT_HOURS = 6.0
 MAINTAIN_FULL_HOURS = 24.0
 MAINTAIN_LIGHT_ACTIONS = 2
 
+# Decoupled probe interval: avoid firing 6 uncookied probes on every single session
+DEFAULT_PROBE_INTERVAL_HOURS = 4.0
+
 # Exponential backoff hours on CAPTCHA / HTTP 429: 6h -> 12h -> 24h
 COOLDOWN_HOURS_BY_STRIKE = (6, 12, 24)
 
@@ -227,6 +230,43 @@ def ok_streak(
         else:
             break
     return count, start
+
+
+def should_run_probe(
+    region_code: str,
+    ip_version: str | None,
+    interval_hours: float,
+    *,
+    state_dir: Path | None = None,
+    now: datetime | None = None,
+) -> tuple[bool, float]:
+    """Decide whether enough time has elapsed since the last probe for this scope.
+
+    Returns (due, hours_value):
+      - when due is True, hours_value is elapsed hours since last probe (0.0 if none)
+      - when due is False, hours_value is remaining hours until next probe
+    """
+    if interval_hours <= 0:
+        return True, 0.0
+    recs = load_probe_history(region_code, ip_version or "any", state_dir)
+    if not recs:
+        return True, 0.0
+    now = now or datetime.now(timezone.utc)
+    for rec in reversed(recs):
+        raw_ts = rec.get("ts")
+        if not raw_ts:
+            continue
+        try:
+            last_dt = datetime.fromisoformat(raw_ts)
+            if last_dt.tzinfo is None:
+                last_dt = last_dt.replace(tzinfo=timezone.utc)
+            elapsed_h = max(0.0, (now - last_dt.astimezone(timezone.utc)).total_seconds() / 3600.0)
+            if elapsed_h >= interval_hours:
+                return True, elapsed_h
+            return False, interval_hours - elapsed_h
+        except Exception:
+            continue
+    return True, 0.0
 
 
 def decide_maintain(

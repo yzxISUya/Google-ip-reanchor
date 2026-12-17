@@ -380,6 +380,13 @@ def create_server(
             self._handle_read(head_only=True)
 
         def _reject_write(self) -> None:
+            # Drain small request body so closing the socket never triggers TCP RST before 405 is read.
+            try:
+                cl = int(self.headers.get("Content-Length") or "0")
+                if 0 < cl <= 65536:
+                    self.rfile.read(cl)
+            except Exception:
+                pass
             self.send_response(HTTPStatus.METHOD_NOT_ALLOWED)
             self.send_header("Allow", "GET, HEAD")
             self.send_header("Content-Type", "application/json; charset=utf-8")

@@ -15,12 +15,14 @@ from .dashboard import create_server
 from .personas import PROBE_PERSONA
 from .probe import run_probe
 from .scheduler import (
+    DEFAULT_PROBE_INTERVAL_HOURS,
     MAINTAIN_LIGHT_ACTIONS,
     CaptchaCircuitBreaker,
     decide_maintain,
     load_probe_history,
     ok_streak,
     process_lock,
+    should_run_probe,
     should_skip_quiet_hours,
 )
 from .session import run_session
@@ -36,7 +38,7 @@ def _add_network_args(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--ipv4", dest="ip_version", action="store_const", const="4", help="同 --ip-version 4")
     p.add_argument("--ipv6", dest="ip_version", action="store_const", const="6", help="同 --ip-version 6")
-    p.add_argument("--bind", default=None, help="强制绑定源 IP 或网卡名（如 2001:db8:... 或 eth0）")
+    p.add_argument("--bind", default=None, help="强制绑定源 IP 或网卡名（如 2607:9d00:... 或 eth0）")
 
 
 def _add_region_args(p: argparse.ArgumentParser) -> None:
@@ -150,7 +152,7 @@ def _cmd_probe(args: argparse.Namespace, regions: dict[str, dict]) -> int:
     t = Transport(PROBE_PERSONA.impersonate_candidates, interface=args.bind, ip_version=args.ip_version)
     egress_ip = detect_public_ip(interface=args.bind, ip_version=args.ip_version, transport=t)
     log("INFO", f"开始五路探针 | 出口 IP: {egress_ip} | 协议族: {args.ip_version or 'any'}")
-    rec = run_probe(region, t, log, ip_version=args.ip_version, egress_ip=egress_ip)
+    rec = run_probe(region, t, log, ip_version=args.ip_version, egress_ip=egress_ip, delay_range=(1.0, 2.5))
     return 0 if rec["verdict_code"] == "OK" else 0
 
 
@@ -216,20 +218,46 @@ def _cmd_run(args: argparse.Namespace, regions: dict[str, dict]) -> int:
             return 0
 
         if res.ok and not args.no_probe and not args.dry_run:
-            probe_t = Transport(PROBE_PERSONA.impersonate_candidates, interface=args.bind, ip_version=args.ip_version)
-            rec = run_probe(
-                region,
-                probe_t,
-                log,
-                ip_version=args.ip_version,
-                egress_ip=res.egress_ip,
+            interval_h = (
+                0.0
+                if (args.fast and args.probe_interval_hours is None)
+                else (
+                    DEFAULT_PROBE_INTERVAL_HOURS
+                    if args.probe_interval_hours is None
+                    else args.probe_interval_hours
+                )
+            )
+            due, hours_val = should_run_probe(
+                region["code"],
+                args.ip_version,
+                interval_h,
                 state_dir=sdir,
             )
-            if rec["verdict_code"] == "CAPTCHA_BACKOFF":
-                strikes, hours = cb.record_captcha(region["code"], args.ip_version)
-                log("WARN", f"探针检测到 CAPTCHA/429：第 {strikes} 次，进入 {hours} 小时冷却期。")
+            if not due:
+                log(
+                    "INFO",
+                    f"距上次五路探针未满 {interval_h:g}h（还剩 {hours_val:.1f}h），本轮仅完成养护、跳过探针。",
+                )
             else:
-                cb.record_clean(region["code"], args.ip_version)
+                probe_t = Transport(
+                    PROBE_PERSONA.impersonate_candidates,
+                    interface=args.bind,
+                    ip_version=args.ip_version,
+                )
+                rec = run_probe(
+                    region,
+                    probe_t,
+                    log,
+                    ip_version=args.ip_version,
+                    egress_ip=res.egress_ip,
+                    state_dir=sdir,
+                    delay_range=(0.0, 0.0) if args.fast else (2.0, 5.0),
+                )
+                if rec["verdict_code"] == "CAPTCHA_BACKOFF":
+                    strikes, hours = cb.record_captcha(region["code"], args.ip_version)
+                    log("WARN", f"探针检测到 CAPTCHA/429：第 {strikes} 次，进入 {hours} 小时冷却期。")
+                else:
+                    cb.record_clean(region["code"], args.ip_version)
         return 0
 
 
@@ -286,6 +314,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--dry-run", action="store_true", help="仅打印计划动作，不发实际业务请求")
     p_run.add_argument("--fast", action="store_true", help="调试模式：动作间隔缩至 1-3 秒且跳过错峰休眠")
     p_run.add_argument("--no-probe", action="store_true", help="本轮结束后跳过五路探针")
+    p_run.add_argument(
+        "--probe-interval-hours",
+        type=float,
+        default=None,
+        help=f"五路探针最小间隔小时数（默认 {DEFAULT_PROBE_INTERVAL_HOURS:g}h，0 表示每轮必测；--fast 默认立即测）",
+    )
     p_run.add_argument("--no-maintain", action="store_true", help="禁用连续 OK 满 3 天后的自动降频")
     p_run.add_argument("--no-quiet-hours", action="store_true", help="禁用目标城市夜间作息降频")
     p_run.add_argument("--ignore-cooldown", action="store_true", help="强制忽略 CAPTCHA 冷却期（慎用）")

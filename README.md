@@ -53,7 +53,7 @@ VPS IP 即便被谷歌送中后，连 Google 的网络仍然是完全通畅的�
 每次定时任务唤醒 `reanchor.py run` 时，内部按以下链路执行（任一守卫未通过即安全退出，避免误操作或触发风控）：
 
 ```text
-cron / systemd timer 唤醒（默认每 20 分钟）
+cron / systemd timer 唤醒（推荐每 30 分钟，太长了既没必要、还会提高风控风险）
   │
   ├─► 1. 网络安全校验 (transport.py)
   │       校验 --bind 与 --ip-version 地址族一致 + curl_cffi 可用（不满足则 Fail-Fast 退出）
@@ -80,7 +80,7 @@ cron / systemd timer 唤醒（默认每 20 分钟）
   │       └─ 执行 5–8 个随机加权动作（间隔 40–75s）；遇 CAPTCHA/429 立即中止并记入熔断
   │
   └─► 8. 五路高精度探针体检 (probe.py)
-          用无 Cookie 的干净 Chrome 人设依次探测 5 路 Google 服务
+          与养护解耦（默认每 4 小时最多 1 次，探针之间随机间隔 2–5s），遇 CAPTCHA 立即止损
           ─► 追加记录到 probe_history.jsonl；若触发 CAPTCHA 则置入冷却期，否则清零冷却计数
 ```
 
@@ -225,19 +225,19 @@ python3 -m venv .venv
 python reanchor.py regions
 
 # 2. 核实出口 IP 与 TLS 指纹（严格走 IPv6）
-python reanchor.py fingerprint --ipv6 --bind 2001:db8:2000:0291::1234:5678
+python reanchor.py fingerprint --ipv6 --bind 2607:9d00:2000:0291::5556:5c6d
 
 # 3. 单独运行五路探针，检查当前 Google 地区判定
-python reanchor.py probe --region US-LosAngeles --ipv6 --bind 2001:db8:2000:0291::1234:5678
+python reanchor.py probe --region US-LosAngeles --ipv6 --bind 2607:9d00:2000:0291::5556:5c6d
 
 # 4. 干跑（只打印计划动作，不发实际业务请求）
-python reanchor.py run --region US-LosAngeles --ipv6 --bind 2001:db8:2000:0291::1234:5678 --dry-run
+python reanchor.py run --region US-LosAngeles --ipv6 --bind 2607:9d00:2000:0291::5556:5c6d --dry-run
 
 # 5. 快速调试一轮（动作间隔缩至 1-3 秒、不错峰）
-python reanchor.py run --region US-LosAngeles --ipv6 --bind 2001:db8:2000:0291::1234:5678 --fast --actions 3
+python reanchor.py run --region US-LosAngeles --ipv6 --bind 2607:9d00:2000:0291::5556:5c6d --fast --actions 3
 
 # 6. 正式运行一轮养护 + 五路探针
-python reanchor.py run --region US-LosAngeles --ipv6 --bind 2001:db8:2000:0291::1234:5678
+python reanchor.py run --region US-LosAngeles --ipv6 --bind 2607:9d00:2000:0291::5556:5c6d
 
 # 7. 查看历史探针趋势、连续 OK 天数与冷却状态
 python reanchor.py status --region US-LosAngeles --ipv6
@@ -255,7 +255,7 @@ python reanchor.py run --lat 34.0522 --lon -118.2437 --gl US --hl en-US --tz Ame
 - 或使用 `crontab -e`：
 
 ```cron
-*/20 * * * * cd /opt/google-ip-reanchor && /opt/google-ip-reanchor/.venv/bin/python reanchor.py run --region US-LosAngeles --ipv6 --bind 2001:db8:2000:0291::1234:5678 >/dev/null 2>&1
+*/30 * * * * cd /opt/google-ip-reanchor && /opt/google-ip-reanchor/.venv/bin/python reanchor.py run --region US-LosAngeles --ipv6 --bind 2607:9d00:2000:0291::5556:5c6d --probe-interval-hours 4 >/dev/null 2>&1
 ```
 
 ---
