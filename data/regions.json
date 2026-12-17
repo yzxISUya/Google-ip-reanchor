@@ -1,0 +1,28 @@
+{
+  "regions": [
+    {"code": "US-LosAngeles", "country": "US", "city": "Los Angeles", "name": "美国 洛杉矶", "lat": 34.0522, "lon": -118.2437, "hl": "en-US", "gl": "US", "ceid": "US:en", "tz": "America/Los_Angeles"},
+    {"code": "US-SanJose", "country": "US", "city": "San Jose", "name": "美国 圣何塞", "lat": 37.3382, "lon": -121.8863, "hl": "en-US", "gl": "US", "ceid": "US:en", "tz": "America/Los_Angeles"},
+    {"code": "US-Fremont", "country": "US", "city": "Fremont", "name": "美国 弗里蒙特", "lat": 37.5485, "lon": -121.9886, "hl": "en-US", "gl": "US", "ceid": "US:en", "tz": "America/Los_Angeles"},
+    {"code": "US-Seattle", "country": "US", "city": "Seattle", "name": "美国 西雅图", "lat": 47.6062, "lon": -122.3321, "hl": "en-US", "gl": "US", "ceid": "US:en", "tz": "America/Los_Angeles"},
+    {"code": "US-Dallas", "country": "US", "city": "Dallas", "name": "美国 达拉斯", "lat": 32.7767, "lon": -96.7970, "hl": "en-US", "gl": "US", "ceid": "US:en", "tz": "America/Chicago"},
+    {"code": "US-Chicago", "country": "US", "city": "Chicago", "name": "美国 芝加哥", "lat": 41.8781, "lon": -87.6298, "hl": "en-US", "gl": "US", "ceid": "US:en", "tz": "America/Chicago"},
+    {"code": "US-NewYork", "country": "US", "city": "New York", "name": "美国 纽约", "lat": 40.7128, "lon": -74.0060, "hl": "en-US", "gl": "US", "ceid": "US:en", "tz": "America/New_York"},
+    {"code": "US-Ashburn", "country": "US", "city": "Ashburn", "name": "美国 阿什本", "lat": 39.0438, "lon": -77.4874, "hl": "en-US", "gl": "US", "ceid": "US:en", "tz": "America/New_York"},
+    {"code": "US-Miami", "country": "US", "city": "Miami", "name": "美国 迈阿密", "lat": 25.7617, "lon": -80.1918, "hl": "en-US", "gl": "US", "ceid": "US:en", "tz": "America/New_York"},
+    {"code": "US-Atlanta", "country": "US", "city": "Atlanta", "name": "美国 亚特兰大", "lat": 33.7490, "lon": -84.3880, "hl": "en-US", "gl": "US", "ceid": "US:en", "tz": "America/New_York"},
+    {"code": "US-SaltLakeCity", "country": "US", "city": "Salt Lake City", "name": "美国 盐湖城", "lat": 40.7608, "lon": -111.8910, "hl": "en-US", "gl": "US", "ceid": "US:en", "tz": "America/Denver"},
+    {"code": "CA-Toronto", "country": "CA", "city": "Toronto", "name": "加拿大 多伦多", "lat": 43.6532, "lon": -79.3832, "hl": "en-CA", "gl": "CA", "ceid": "CA:en", "tz": "America/Toronto"},
+    {"code": "CA-Vancouver", "country": "CA", "city": "Vancouver", "name": "加拿大 温哥华", "lat": 49.2827, "lon": -123.1207, "hl": "en-CA", "gl": "CA", "ceid": "CA:en", "tz": "America/Vancouver"},
+    {"code": "JP-Tokyo", "country": "JP", "city": "Tokyo", "name": "日本 东京", "lat": 35.6762, "lon": 139.6503, "hl": "ja", "gl": "JP", "ceid": "JP:ja", "tz": "Asia/Tokyo"},
+    {"code": "JP-Osaka", "country": "JP", "city": "Osaka", "name": "日本 大阪", "lat": 34.6937, "lon": 135.5023, "hl": "ja", "gl": "JP", "ceid": "JP:ja", "tz": "Asia/Tokyo"},
+    {"code": "SG-Singapore", "country": "SG", "city": "Singapore", "name": "新加坡", "lat": 1.3521, "lon": 103.8198, "hl": "en-SG", "gl": "SG", "ceid": "SG:en", "tz": "Asia/Singapore"},
+    {"code": "TW-Taipei", "country": "TW", "city": "Taipei", "name": "中国台湾 台北", "lat": 25.0330, "lon": 121.5654, "hl": "zh-TW", "gl": "TW", "ceid": "TW:zh-Hant", "tz": "Asia/Taipei"},
+    {"code": "HK-HongKong", "country": "HK", "city": "Hong Kong", "name": "中国香港", "lat": 22.3193, "lon": 114.1694, "hl": "zh-HK", "gl": "HK", "ceid": "HK:zh-Hant", "tz": "Asia/Hong_Kong"},
+    {"code": "KR-Seoul", "country": "KR", "city": "Seoul", "name": "韩国 首尔", "lat": 37.5665, "lon": 126.9780, "hl": "ko", "gl": "KR", "ceid": "KR:ko", "tz": "Asia/Seoul"},
+    {"code": "GB-London", "country": "GB", "city": "London", "name": "英国 伦敦", "lat": 51.5074, "lon": -0.1278, "hl": "en-GB", "gl": "GB", "ceid": "GB:en", "tz": "Europe/London"},
+    {"code": "DE-Frankfurt", "country": "DE", "city": "Frankfurt", "name": "德国 法兰克福", "lat": 50.1109, "lon": 8.6821, "hl": "de", "gl": "DE", "ceid": "DE:de", "tz": "Europe/Berlin"},
+    {"code": "NL-Amsterdam", "country": "NL", "city": "Amsterdam", "name": "荷兰 阿姆斯特丹", "lat": 52.3676, "lon": 4.9041, "hl": "nl", "gl": "NL", "ceid": "NL:nl", "tz": "Europe/Amsterdam"},
+    {"code": "FR-Paris", "country": "FR", "city": "Paris", "name": "法国 巴黎", "lat": 48.8566, "lon": 2.3522, "hl": "fr", "gl": "FR", "ceid": "FR:fr", "tz": "Europe/Paris"},
+    {"code": "AU-Sydney", "country": "AU", "city": "Sydney", "name": "澳大利亚 悉尼", "lat": -33.8688, "lon": 151.2093, "hl": "en-AU", "gl": "AU", "ceid": "AU:en", "tz": "Australia/Sydney"}
+  ]
+}

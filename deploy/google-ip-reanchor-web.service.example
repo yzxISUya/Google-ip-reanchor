@@ -1,0 +1,22 @@
+[Unit]
+Description=Google IP Re-anchor Read-Only Dashboard (Localhost Only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/google-ip-reanchor
+Environment=REANCHOR_HOME=/var/lib/google-ip-reanchor
+ExecStart=/opt/google-ip-reanchor/.venv/bin/python /opt/google-ip-reanchor/reanchor.py web --host 127.0.0.1 --port 25775
+Restart=on-failure
+RestartSec=5
+Nice=10
+MemoryMax=64M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=/var/lib/google-ip-reanchor
+
+[Install]
+WantedBy=multi-user.target

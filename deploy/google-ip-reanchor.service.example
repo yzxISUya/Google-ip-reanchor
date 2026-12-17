@@ -1,0 +1,13 @@
+[Unit]
+Description=Google IP Re-anchor (IPv6-isolated session)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/google-ip-reanchor
+Environment=REANCHOR_HOME=/var/lib/google-ip-reanchor
+# Replace IPv6 and region with your actual VPS values:
+ExecStart=/opt/google-ip-reanchor/.venv/bin/python /opt/google-ip-reanchor/reanchor.py run --region US-LosAngeles --ipv6 --bind 2001:db8:2000:0291::1234:5678
+Nice=10
+MemoryMax=256M

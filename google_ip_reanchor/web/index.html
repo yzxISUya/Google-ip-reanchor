@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Geo Probe Monitor</title>
+  <style>
+    :root,
+    [data-theme="light"] {
+      --bg: #fbfaf7;
+      --surface: #f4f2e9;
+      --thead: #efebdf;
+      --text: #2b2522;
+      --muted: #7a6c63;
+      --subtle: #a4988e;
+      --border: #e2dbd1;
+      --divider: #d6cdc2;
+
+      /* Blog signature rose (accent & CN/error) */
+      --rose: #8c3043;
+      --rose-mid: #cb7986;
+      --rose-hover: #ea517f;
+      --rose-cell: #be6b79;
+      --rose-cell-border: rgba(140, 48, 67, 0.35);
+
+      /* Low-saturation Morandi sage green (OK) */
+      --sage: #587860;
+      --sage-cell: #76957d;
+      --sage-cell-border: rgba(88, 120, 96, 0.35);
+
+      /* Warm neutral taupe (PARTIAL / DRIFT) */
+      --taupe: #917655;
+      --taupe-cell: #b89f7d;
+      --taupe-cell-border: rgba(145, 118, 85, 0.35);
+
+      --fail-cell: #d4cbc1;
+      --selection: rgba(246, 110, 144, 0.24);
+
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg: #1d1919;
+      --surface: #262121;
+      --thead: #221d1d;
+      --text: #d6ccc5;
+      --muted: #a2958d;
+      --subtle: #786c66;
+      --border: #3d3633;
+      --divider: #4a423e;
+
+      --rose: #d98896;
+      --rose-mid: #cb7986;
+      --rose-hover: #ea517f;
+      --rose-cell: #b96977;
+      --rose-cell-border: rgba(217, 136, 150, 0.35);
+
+      --sage: #86a68d;
+      --sage-cell: #6d8c74;
+      --sage-cell-border: rgba(134, 166, 141, 0.35);
+
+      --taupe: #baa07c;
+      --taupe-cell: #9a8263;
+      --taupe-cell-border: rgba(186, 160, 124, 0.35);
+
+      --fail-cell: #4a423e;
+      --selection: rgba(246, 110, 144, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    ::selection { background: var(--selection); }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .page {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+    }
+
+    /* ---------- Header (borderless, editorial) ---------- */
+    .masthead {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px 20px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .masthead-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 10px 14px;
+      min-width: 0;
+    }
+    .site-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+    .site-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .inline-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      border-radius: 0;
+      padding: 2px 14px 2px 0;
+      color: var(--text);
+      font: inherit;
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+                        linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 5px) 52%, calc(100% - 1px) 52%;
+      background-size: 4px 4px, 4px 4px;
+      background-repeat: no-repeat;
+    }
+    .inline-select:hover,
+    .inline-select:focus {
+      outline: none;
+      border-bottom-color: var(--rose-mid);
+    }
+    .inline-select option {
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .tab-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .text-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid transparent;
+      border-radius: 0;
+      padding: 2px 0;
+      color: var(--muted);
+      font: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .text-btn:hover {
+      color: var(--rose-hover);
+    }
+    .text-btn.is-active {
+      color: var(--text);
+      font-weight: 600;
+      border-bottom-color: var(--rose-mid);
+    }
+    .sep {
+      color: var(--border);
+      user-select: none;
+    }
+
+    .err-line {
+      display: none;
+      margin-top: 14px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border-left: 2px solid var(--rose);
+      color: var(--rose);
+      font-size: 12.5px;
+      font-family: var(--mono);
+    }
+
+    /* ---------- Top core status band (no cards) ---------- */
+    .summary-band {
+      padding: 20px 0 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .summary-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px 24px;
+    }
+    .verdict-headline {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--subtle);
+      flex: 0 0 auto;
+    }
+    .tone-ok   { color: var(--sage); }
+    .tone-bad  { color: var(--rose); }
+    .tone-warn { color: var(--taupe); }
+    .tone-mute { color: var(--muted); }
+
+    .status-dot.tone-ok   { background: var(--sage); }
+    .status-dot.tone-bad  { background: var(--rose); }
+    .status-dot.tone-warn { background: var(--taupe); }
+    .status-dot.tone-mute { background: var(--subtle); }
+
+    .summary-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 20px;
+      font-size: 12.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .summary-metrics strong {
+      color: var(--text);
+      font-weight: 600;
+      font-family: var(--mono);
+      margin-left: 4px;
+    }
+
+    .streak-line {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .streak-track {
+      flex: 1;
+      max-width: 240px;
+      height: 2px;
+      background: var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+    .streak-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--sage);
+      transition: width 0.3s ease;
+    }
+
+    /* ---------- Sections with | prefix (mirrors blog |CONTENTS) ---------- */
+    section {
+      padding: 24px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    section:last-of-type {
+      border-bottom: none;
+    }
+    .sec-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 16px;
+      margin-bottom: 14px;
+    }
+    .sec-title {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+    .sec-title::before {
+      content: "|";
+      color: var(--rose-mid);
+      font-weight: 700;
+      margin-right: 7px;
+    }
+    .sec-note {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------- 5-probe compact horizontal strip ---------- */
+    .probe-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px 16px;
+    }
+    @media (max-width: 720px) {
+      .probe-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 440px) {
+      .probe-strip { grid-template-columns: 1fr; gap: 10px; }
+    }
+    .probe-item {
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+      min-width: 0;
+    }
+    .probe-item:first-child {
+      padding-left: 0;
+      border-left: none;
+    }
+    @media (max-width: 720px) {
+      .probe-item, .probe-item:first-child {
+        padding-left: 10px;
+        border-left: 1px solid var(--border);
+      }
+    }
+    .probe-label {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .probe-value {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+    }
+    .probe-detail {
+      margin-top: 2px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--subtle);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ---------- Activity-style square matrix time wall ---------- */
+    .legend {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+    .swatch.ok      { background: var(--sage-cell); }
+    .swatch.warn    { background: var(--taupe-cell); }
+    .swatch.bad     { background: var(--rose-cell); }
+    .swatch.fail    { background: var(--fail-cell); }
+
+    .wall {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .wall-row {
+      display: grid;
+      grid-template-columns: 52px 1fr 68px;
+      align-items: start;
+      gap: 12px;
+    }
+    @media (max-width: 520px) {
+      .wall-row {
+        grid-template-columns: 46px 1fr 56px;
+        gap: 8px;
+      }
+    }
+    .wall-date {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      line-height: 14px;
+    }
+    .wall-cells {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      align-items: center;
+    }
+    .cell {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.1s ease, outline-color 0.1s ease;
+    }
+    .cell:hover {
+      transform: scale(1.16);
+      outline: 1.5px solid var(--text);
+      outline-offset: 1px;
+    }
+    .cell.is-selected {
+      outline: 1.5px solid var(--text);
+      outline-offset: 1px;
+    }
+    .cell.OK              { background: var(--sage-cell);  border-color: var(--sage-cell-border); }
+    .cell.PARTIAL,
+    .cell.DRIFT           { background: var(--taupe-cell); border-color: var(--taupe-cell-border); }
+    .cell.CN_LOCKED,
+    .cell.CAPTCHA_BACKOFF { background: var(--rose-cell);  border-color: var(--rose-cell-border); }
+    .cell.PROBE_FAIL      { background: var(--fail-cell); }
+
+    .wall-stat {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      line-height: 14px;
+      white-space: nowrap;
+    }
+
+    .inspect-bar {
+      margin-top: 14px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border-radius: 2px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .inspect-bar > strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* ---------- Minimalist hairline table ---------- */
+    .table-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    thead tr {
+      background: var(--thead);
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    tbody tr:hover {
+      background: var(--surface);
+    }
+    td.mono {
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .more-row {
+      margin-top: 10px;
+      text-align: right;
+    }
+
+    .empty-msg {
+      padding: 18px 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: 28px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--subtle);
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <div class="masthead-left">
+        <h1 class="site-title">Geo Probe</h1>
+        <span id="siteMeta" class="site-meta">加载中…</span>
+      </div>
+      <div class="toolbar">
+        <select id="scopeSelect" class="inline-select" aria-label="监控对象"></select>
+        <div class="tab-group" id="daysTabs" role="group" aria-label="时间范围">
+          <button type="button" class="text-btn" data-days="1">24h</button>
+          <button type="button" class="text-btn" data-days="7">7d</button>
+          <button type="button" class="text-btn is-active" data-days="30">30d</button>
+        </div>
+        <span class="sep">/</span>
+        <button id="refreshBtn" type="button" class="text-btn">刷新</button>
+        <span class="sep">/</span>
+        <button id="themeBtn" type="button" class="text-btn" aria-label="切换明暗主题">深色</button>
+      </div>
+    </header>
+
+    <div id="errBanner" class="err-line" role="alert"></div>
+
+    <div class="summary-band">
+      <div class="summary-main">
+        <div id="verdictVal" class="verdict-headline">
+          <span id="statusDot" class="status-dot"></span>
+          <span id="verdictText">—</span>
+        </div>
+        <div class="summary-metrics">
+          <span>阶段<strong id="phaseVal">—</strong></span>
+          <span>24h 正常率<strong id="rate24Val">—</strong></span>
+          <span>7d 正常率<strong id="rate7Val">—</strong></span>
+          <span>风控<strong id="cdVal">正常</strong></span>
+          <span>更新<strong id="agoVal">—</strong></span>
+        </div>
+      </div>
+      <div class="streak-line">
+        <span id="streakLabel">连续 OK 0.00 / 3 天（0 次）</span>
+        <div class="streak-track"><div id="streakFill" class="streak-fill"></div></div>
+        <span id="totalLabel">累计 0 次</span>
+      </div>
+    </div>
+
+    <section aria-labelledby="secProbes">
+      <div class="sec-head">
+        <h2 id="secProbes" class="sec-title">五路探针</h2>
+        <span id="probeSub" class="sec-note">目标 —</span>
+      </div>
+      <div class="probe-strip">
+        <div class="probe-item">
+          <div class="probe-label">01 Google 跳转</div>
+          <div id="pJump" class="probe-value">—</div>
+          <div id="pJumpNote" class="probe-detail">google.com</div>
+        </div>
+        <div class="probe-item">
+          <div class="probe-label">02 服务条款</div>
+          <div id="pTerms" class="probe-value">—</div>
+          <div id="pTermsNote" class="probe-detail">policies.google.com</div>
+        </div>
+        <div class="probe-item">
+          <div class="probe-label">03 YouTube Prem</div>
+          <div id="pYtPrem" class="probe-value">—</div>
+          <div id="pYtPremNote" class="probe-detail">youtube.com/premium</div>
+        </div>
+        <div class="probe-item">
+          <div class="probe-label">04 YouTube Music</div>
+          <div id="pYtMusic" class="probe-value">—</div>
+          <div id="pYtMusicNote" class="probe-detail">music.youtube.com</div>
+        </div>
+        <div class="probe-item">
+          <div class="probe-label">05 AI (NLM / Gem)</div>
+          <div id="pAi" class="probe-value">—</div>
+          <div id="pAiNote" class="probe-detail">NotebookLM &amp; Gemini</div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="secWall">
+      <div class="sec-head">
+        <h2 id="secWall" class="sec-title">探测时间墙</h2>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch ok"></i>OK</span>
+          <span class="legend-item"><i class="swatch warn"></i>PARTIAL / DRIFT</span>
+          <span class="legend-item"><i class="swatch bad"></i>CN_LOCKED / CAPTCHA</span>
+          <span class="legend-item"><i class="swatch fail"></i>FAIL</span>
+        </div>
+      </div>
+      <div id="wall" class="wall"></div>
+      <div id="inspectBar" class="inspect-bar">悬停或点击任意方格查看该次五路探针明细</div>
+    </section>
+
+    <section aria-labelledby="secHistory">
+      <div class="sec-head">
+        <h2 id="secHistory" class="sec-title">最近明细</h2>
+        <div class="tab-group" id="filterTabs" role="group" aria-label="按状态筛选">
+          <button type="button" class="text-btn is-active" data-filter="ALL">全部</button>
+          <button type="button" class="text-btn" data-filter="OK">OK</button>
+          <button type="button" class="text-btn" data-filter="PARTIAL">PARTIAL</button>
+          <button type="button" class="text-btn" data-filter="CN_LOCKED">CN_LOCKED</button>
+          <button type="button" class="text-btn" data-filter="CAPTCHA_BACKOFF">CAPTCHA</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>判定</th>
+              <th>Jump</th>
+              <th>Terms</th>
+              <th>YT Prem</th>
+              <th>YT Music</th>
+              <th>NLM</th>
+              <th>Gemini</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+      <div id="moreRow" class="more-row" style="display:none">
+        <button id="moreBtn" type="button" class="text-btn">展开全部记录</button>
+      </div>
+    </section>
+
+    <footer>
+      <span id="footLeft">google-ip-reanchor · Read-Only</span>
+      <span id="footRight">IP Masked · Auto-refresh 60s</span>
+    </footer>
+  </main>
+
+  <script>
+    const state = {
+      data: null,
+      region: "",
+      ipVersion: "",
+      days: 30,
+      filter: "ALL",
+      showAllRows: false,
+      selectedCellEl: null,
+    };
+
+    const VERDICT_META = {
+      OK:              { label: "OK · 已恢复",       tone: "tone-ok",   mark: "●" },
+      PARTIAL:         { label: "PARTIAL · 部分恢复", tone: "tone-warn", mark: "◐" },
+      DRIFT:           { label: "DRIFT · 地区偏移",   tone: "tone-warn", mark: "○" },
+      CN_LOCKED:       { label: "CN_LOCKED · 送中",  tone: "tone-bad",  mark: "✕" },
+      CAPTCHA_BACKOFF: { label: "CAPTCHA · 熔断冷却", tone: "tone-bad",  mark: "!" },
+      PROBE_FAIL:      { label: "PROBE_FAIL · 异常", tone: "tone-mute", mark: "·" },
+    };
+
+    const PHASE_LABEL = {
+      TREATMENT:   "治疗养护中",
+      MAINTENANCE: "保养降频中",
+      COOLDOWN:    "熔断冷却中",
+      IDLE:        "等待首跑",
+    };
+
+    function initTheme() {
+      const saved = (() => { try { return localStorage.getItem("geo-probe-theme"); } catch { return null; } })();
+      applyTheme(saved === "dark" ? "dark" : "light");
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      const btn = document.getElementById("themeBtn");
+      btn.textContent = theme === "dark" ? "浅色" : "深色";
+      try { localStorage.setItem("geo-probe-theme", theme); } catch {}
+    }
+
+    function escapeHtml(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "-";
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleString(undefined, {
+        month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit",
+        hour12: false,
+      });
+    }
+
+    function fmtDayKey(iso) {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso || "").slice(5, 10) || "--";
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${m}-${day}`;
+    }
+
+    function fmtAgo(iso) {
+      if (!iso) return "-";
+      const sec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+      if (sec < 60) return `${sec}s 前`;
+      if (sec < 3600) return `${Math.floor(sec / 60)}m 前`;
+      if (sec < 86400) return `${(sec / 3600).toFixed(1)}h 前`;
+      return `${(sec / 86400).toFixed(1)}d 前`;
+    }
+
+    function probeTone(val, target) {
+      if (!val) return "tone-mute";
+      if (val === "CN" || val === "UNAVAILABLE" || val === "UNSUPPORTED" || val === "CAPTCHA") return "tone-bad";
+      if (val === target || val === "OK") return "tone-ok";
+      return "tone-warn";
+    }
+
+    function setProbe(idVal, idNote, val, note, toneClass) {
+      const el = document.getElementById(idVal);
+      el.textContent = val || "—";
+      el.className = `probe-value ${toneClass}`;
+      document.getElementById(idNote).textContent = note;
+    }
+
+    function renderScopes(scopes, active) {
+      const sel = document.getElementById("scopeSelect");
+      const current = `${active.region}|${active.ip_version}`;
+      sel.innerHTML = "";
+      if (scopes.length <= 1) {
+        sel.style.display = "none";
+        return;
+      }
+      sel.style.display = "";
+      scopes.forEach(s => {
+        const opt = document.createElement("option");
+        opt.value = `${s.region}|${s.ip_version}`;
+        opt.textContent = `${s.region} · IPv${s.ip_version === "any" ? "4/6" : s.ip_version}`;
+        if (opt.value === current) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderWall(timeline) {
+      const box = document.getElementById("wall");
+      const inspect = document.getElementById("inspectBar");
+      box.innerHTML = "";
+      state.selectedCellEl = null;
+
+      if (!timeline.length) {
+        box.innerHTML = `<div class="empty-msg">当前时间范围内暂无探测记录</div>`;
+        inspect.textContent = "等待探针数据写入…";
+        return;
+      }
+
+      // Group probes by local MM-DD date, latest day first
+      const groups = new Map();
+      timeline.forEach(r => {
+        const key = fmtDayKey(r.ts);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(r);
+      });
+
+      const showInspect = (r, cellEl) => {
+        if (state.selectedCellEl) state.selectedCellEl.classList.remove("is-selected");
+        if (cellEl) {
+          cellEl.classList.add("is-selected");
+          state.selectedCellEl = cellEl;
+        }
+        const vm = VERDICT_META[r.verdict_code] || { label: r.verdict_code, tone: "tone-mute" };
+        inspect.innerHTML =
+          `<strong>${escapeHtml(fmtTime(r.ts))}</strong> &nbsp;·&nbsp; ` +
+          `<span class="${vm.tone}"><strong>${escapeHtml(r.verdict_code)}</strong></span> &nbsp;·&nbsp; ` +
+          `Jump=${escapeHtml(r.jump || "-")} &nbsp;` +
+          `Terms=${escapeHtml(r.terms || "-")} &nbsp;` +
+          `YT=${escapeHtml(r.yt_premium || "-")}/${escapeHtml(r.yt_music || "-")} &nbsp;` +
+          `NLM=${escapeHtml(r.notebooklm || "-")} &nbsp;` +
+          `Gem=${escapeHtml(r.gemini_country || "-")}(tz=${escapeHtml(r.gemini_tz ?? "-")})`;
+      };
+
+      const dayEntries = Array.from(groups.entries()).reverse();
+      let latestPair = null;
+
+      dayEntries.forEach(([dayLabel, recs]) => {
+        const row = document.createElement("div");
+        row.className = "wall-row";
+
+        const dateEl = document.createElement("div");
+        dateEl.className = "wall-date";
+        dateEl.textContent = dayLabel;
+
+        const cellsEl = document.createElement("div");
+        cellsEl.className = "wall-cells";
+
+        let okCount = 0;
+        recs.forEach(r => {
+          if (r.verdict_code === "OK") okCount += 1;
+          const cell = document.createElement("div");
+          cell.className = `cell ${r.verdict_code}`;
+          cell.title = `${fmtTime(r.ts)} · ${r.verdict_code}`;
+          cell.addEventListener("mouseenter", () => showInspect(r, cell));
+          cell.addEventListener("click", () => showInspect(r, cell));
+          cellsEl.appendChild(cell);
+          if (!latestPair && r === timeline[timeline.length - 1]) {
+            latestPair = [r, cell];
+          }
+        });
+
+        const statEl = document.createElement("div");
+        statEl.className = "wall-stat";
+        const pct = Math.round((okCount / recs.length) * 100);
+        statEl.textContent = `${okCount}/${recs.length} · ${pct}%`;
+
+        row.appendChild(dateEl);
+        row.appendChild(cellsEl);
+        row.appendChild(statEl);
+        box.appendChild(row);
+      });
+
+      if (latestPair) {
+        showInspect(latestPair[0], latestPair[1]);
+      }
+    }
+
+    function renderTable(timeline) {
+      const tbody = document.getElementById("historyBody");
+      const moreRow = document.getElementById("moreRow");
+      const moreBtn = document.getElementById("moreBtn");
+
+      const filtered = timeline
+        .slice()
+        .reverse()
+        .filter(r => state.filter === "ALL" || r.verdict_code === state.filter);
+
+      const limit = state.showAllRows ? 100 : 12;
+      const rows = filtered.slice(0, limit);
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-msg">当前筛选条件下无记录</td></tr>`;
+        moreRow.style.display = "none";
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const vm = VERDICT_META[r.verdict_code] || { tone: "tone-mute", mark: "·" };
+        const gemTxt = `${r.gemini_country || "-"}${r.gemini_tz != null ? ` (${r.gemini_tz})` : ""}`;
+        return `<tr>
+          <td class="mono">${escapeHtml(fmtTime(r.ts))}</td>
+          <td class="mono ${vm.tone}">${vm.mark} ${escapeHtml(r.verdict_code)}</td>
+          <td class="mono">${escapeHtml(r.jump || "-")}</td>
+          <td class="mono">${escapeHtml(r.terms || "-")}</td>
+          <td class="mono">${escapeHtml(r.yt_premium || "-")}</td>
+          <td class="mono">${escapeHtml(r.yt_music || "-")}</td>
+          <td class="mono">${escapeHtml(r.notebooklm || "-")}</td>
+          <td class="mono">${escapeHtml(gemTxt)}</td>
+        </tr>`;
+      }).join("");
+
+      if (filtered.length > 12) {
+        moreRow.style.display = "block";
+        moreBtn.textContent = state.showAllRows ? "收起明细" : `展开全部（共 ${filtered.length} 条）`;
+      } else {
+        moreRow.style.display = "none";
+      }
+    }
+
+    function renderAll(data) {
+      state.data = data;
+      const sum = data.summary || {};
+      const latest = sum.latest;
+      const active = data.active_scope || {};
+      renderScopes(data.scopes || [], active);
+
+      const dot = document.getElementById("statusDot");
+      const vText = document.getElementById("verdictText");
+
+      if (latest) {
+        const vm = VERDICT_META[latest.verdict_code] || { label: latest.verdict_code, tone: "tone-mute" };
+        dot.className = `status-dot ${vm.tone}`;
+        vText.className = vm.tone;
+        vText.textContent = vm.label;
+
+        document.getElementById("siteMeta").textContent =
+          `${active.region} · IPv${latest.ip_version} · ${latest.ip}`;
+        document.getElementById("probeSub").textContent =
+          `目标 ${latest.target || "-"} · IP ${latest.ip}`;
+        document.getElementById("agoVal").textContent = fmtAgo(latest.ts);
+
+        const target = latest.target || "US";
+        setProbe("pJump", "pJumpNote", latest.jump || "—", latest.jump === "CN" ? "hkredirect 送中" : "google.com", probeTone(latest.jump, target));
+        setProbe("pTerms", "pTermsNote", latest.terms || "—", "policies.google.com", probeTone(latest.terms, target));
+        setProbe("pYtPrem", "pYtPremNote", latest.yt_premium || "—", latest.yt_premium === "CN" || latest.yt_premium === "UNAVAILABLE" ? "当前地区不可用" : "Premium 区域", probeTone(latest.yt_premium, target));
+        setProbe("pYtMusic", "pYtMusicNote", latest.yt_music || "—", latest.yt_music === "UNAVAILABLE" ? "当前地区不可用" : "Music 区域", probeTone(latest.yt_music, target));
+
+        const aiOk = latest.notebooklm === "OK" && latest.gemini_country === target && latest.gemini_eligible !== false;
+        const aiBad = latest.notebooklm === "UNSUPPORTED" || latest.gemini_tz === -480 || latest.gemini_eligible === false;
+        const aiTone = aiOk ? "tone-ok" : aiBad ? "tone-bad" : "tone-warn";
+        setProbe("pAi", "pAiNote", `${latest.notebooklm || "-"} / ${latest.gemini_country || "-"}`, `tz ${latest.gemini_tz ?? "-"} · ok=${latest.gemini_eligible ?? "-"}`, aiTone);
+      } else {
+        dot.className = "status-dot tone-mute";
+        vText.className = "tone-mute";
+        vText.textContent = "等待首次探测";
+        document.getElementById("siteMeta").textContent = "只读视图 · 暂无数据";
+        document.getElementById("agoVal").textContent = "-";
+      }
+
+      const phaseEl = document.getElementById("phaseVal");
+      phaseEl.textContent = PHASE_LABEL[sum.phase] || "—";
+      phaseEl.className = sum.phase === "MAINTENANCE" ? "tone-ok" : sum.phase === "COOLDOWN" ? "tone-bad" : "";
+
+      const stats = sum.stats || {};
+      document.getElementById("rate24Val").textContent =
+        stats.ok_rate_24h == null ? "—" : `${stats.ok_rate_24h}%`;
+      document.getElementById("rate7Val").textContent =
+        stats.ok_rate_7d == null ? "—" : `${stats.ok_rate_7d}%`;
+
+      const cd = sum.cooldown || {};
+      const cdEl = document.getElementById("cdVal");
+      if (cd.active) {
+        cdEl.textContent = `冷却 ${(cd.remaining_seconds / 3600).toFixed(1)}h`;
+        cdEl.className = "tone-bad";
+      } else {
+        cdEl.textContent = "正常";
+        cdEl.className = "tone-ok";
+      }
+
+      const sDays = Number(sum.ok_streak_days || 0);
+      const tDays = Number(sum.maintain_target_days || 3);
+      const pct = Math.min(100, Math.round((sDays / tDays) * 100));
+      document.getElementById("streakLabel").textContent =
+        `连续 OK ${sDays.toFixed(2)} / ${tDays} 天（${sum.ok_streak_count || 0} 次，满 3 天自动降频）`;
+      document.getElementById("streakFill").style.width = `${pct}%`;
+      document.getElementById("totalLabel").textContent = `累计 ${stats.total || 0} 次`;
+
+      renderWall(data.timeline || []);
+      renderTable(data.timeline || []);
+      document.getElementById("footLeft").textContent =
+        `google-ip-reanchor v${data.version || ""} · Read-Only`;
+    }
+
+    async function loadData() {
+      const err = document.getElementById("errBanner");
+      const params = new URLSearchParams();
+      if (state.region) params.set("region", state.region);
+      if (state.ipVersion) params.set("ip_version", state.ipVersion);
+      params.set("days", String(state.days));
+      try {
+        const resp = await fetch(`/api/status?${params.toString()}`, { cache: "no-store" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        err.style.display = "none";
+        renderAll(data);
+      } catch (e) {
+        err.textContent = `无法读取状态接口：${e.message}`;
+        err.style.display = "block";
+      }
+    }
+
+    document.getElementById("scopeSelect").addEventListener("change", (e) => {
+      const [reg, ipv] = String(e.target.value || "|").split("|");
+      state.region = reg || "";
+      state.ipVersion = ipv || "";
+      loadData();
+    });
+
+    document.getElementById("daysTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-days]");
+      if (!btn) return;
+      state.days = Number(btn.dataset.days || 30);
+      document.querySelectorAll("#daysTabs .text-btn").forEach(b => b.classList.toggle("is-active", b === btn));
+      loadData();
+    });
+
+    document.getElementById("filterTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-filter]");
+      if (!btn) return;
+      state.filter = btn.dataset.filter || "ALL";
+      state.showAllRows = false;
+      document.querySelectorAll("#filterTabs .text-btn").forEach(b => b.classList.toggle("is-active", b === btn));
+      if (state.data) renderTable(state.data.timeline || []);
+    });
+
+    document.getElementById("moreBtn").addEventListener("click", () => {
+      state.showAllRows = !state.showAllRows;
+      if (state.data) renderTable(state.data.timeline || []);
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadData);
+
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(cur === "dark" ? "light" : "dark");
+    });
+
+    initTheme();
+    loadData();
+    setInterval(loadData, 60000);
+  </script>
+</body>
+</html>
